@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>It Came From the Family Computer</title>
+<!-- Adobe Fonts kit: Tahoma + Trebuchet MS. No domain list is needed; it works on any site, localhost, or file://. Needs internet. -->
+<link rel="stylesheet" href="https://use.typekit.net/znt4qjw.css">
+<style>
+  /* Local fonts (used only if the Adobe kit fails to load, e.g. offline).
+     Files go in assets/fonts/. Missing files are simply skipped. */
+  @font-face { font-family: "TahomaLocal"; font-weight: 400; src: url("assets/fonts/tahoma.ttf") format("truetype"); }
+  @font-face { font-family: "TahomaLocal"; font-weight: 700; src: url("assets/fonts/tahoma-bold.TTF") format("truetype"), url("assets/fonts/tahoma-bold.ttf") format("truetype"); }
+  @font-face { font-family: "TrebuchetLocal"; font-weight: 400; font-style: normal; src: url("assets/fonts/trebuchet.ttf") format("truetype"); }
+  @font-face { font-family: "TrebuchetLocal"; font-weight: 400; font-style: italic; src: url("assets/fonts/trebuchet-italic.ttf") format("truetype"); }
+
+  /* Installed-on-this-computer fonts, reached through local(). Needed because the Adobe kit
+     defines a family named "tahoma", which hides the installed "Tahoma" if the kit fails to load. */
+  @font-face { font-family: "TahomaSystem"; font-weight: 400; src: local("Tahoma"), local("Tahoma Regular"), local("Tahoma-Regular"); }
+  @font-face { font-family: "TahomaSystem"; font-weight: 700; src: local("Tahoma Bold"), local("Tahoma-Bold"); }
+  @font-face { font-family: "TrebuchetSystem"; font-weight: 400; font-style: normal; src: local("Trebuchet MS"), local("TrebuchetMS"); }
+  @font-face { font-family: "TrebuchetSystem"; font-weight: 400; font-style: italic; src: local("Trebuchet MS Italic"), local("TrebuchetMS-Italic"); }
+
+  :root {
+    --font-ui: "tahoma", "TahomaLocal", "TahomaSystem", Tahoma, "Segoe UI", Verdana, Geneva, sans-serif;
+    --font-title: "trebuchet-ms", "TrebuchetLocal", "TrebuchetSystem", "Trebuchet MS", Tahoma, Verdana, sans-serif;
+    --taskbar-h: 30px;
+  }
+  * { box-sizing: border-box; cursor: url("assets/cursors/SmoothArrow.cur"), default; }
+  /* hand cursor on anything clickable */
+  .icon, .thumb, .task, #start, .tbtn:not(:disabled), .titlebar .title, .tab, .xp-btn { cursor: url("assets/cursors/SmoothHand.cur"), pointer; }
+  .titlebar .title { cursor: url("assets/cursors/SmoothArrow.cur"), default; }
+  .rz.n { cursor: n-resize; } .rz.s { cursor: s-resize; } .rz.e { cursor: e-resize; } .rz.w { cursor: w-resize; }
+  .rz.ne { cursor: ne-resize; } .rz.nw { cursor: nw-resize; } .rz.se { cursor: se-resize; } .rz.sw { cursor: sw-resize; }
+  html, body { margin: 0; height: 100%; overflow: hidden; font: 11px var(--font-ui); user-select: none; }
+
+  /* ===== Desktop ===== */
+  #desktop {
+    position: fixed; inset: 0 0 var(--taskbar-h) 0;
+    background: #3a6ea5 url("assets/wallpaper/bliss.jpg") center / cover no-repeat;
+  }
+  #icons { position: absolute; inset: 0; }   /* layer that holds the draggable icons */
+  .icon { position: absolute; touch-action: none; width: 78px; text-align: center; color: #fff; text-shadow: 1px 1px 1px #000; }
+  .icon img { width: 48px; height: 48px; display: block; margin: 0 auto 3px; }
+  .icon span { display: inline-block; padding: 1px 3px; }
+  .icon.selected img { filter: sepia(1) hue-rotate(190deg) saturate(4) brightness(.8); }
+  .icon.selected span { background: #316ac5; outline: 1px dotted #fff; }
+
+  /* ===== Pong ===== */
+  .game { width: 100%; height: 100%; background: #000; display: flex; align-items: center; justify-content: center; }
+  .game canvas { max-width: 100%; max-height: 100%; aspect-ratio: 3 / 2; }
+
+  /* Blank page shown over the site until the age popups are cleared */
+  .page-cover { position: absolute; inset: 0; z-index: 5; background: #fff; }
+  .page-cover[hidden] { display: none; }
+
+  /* ===== Message-box dialogs (modal) ===== */
+  .modal-shield { position: fixed; inset: 0; z-index: 100000; }      /* invisible layer that blocks everything underneath */
+  .win.dialog { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 100001; min-width: 300px; max-width: 420px; min-height: 0; }
+  .dialog-body { display: flex; align-items: center; gap: 14px; padding: 20px 22px 10px; color: #000; font: 12px var(--font-ui); }
+  .dialog-buttons { display: flex; justify-content: center; gap: 8px; padding: 10px 14px 14px; }
+  .xp-btn { min-width: 75px; height: 23px; padding: 0 10px; color: #000; font: 11px var(--font-ui); border: 1px solid #003c74; border-radius: 3px;
+    background: linear-gradient(#fff, #ece9d8 85%, #d6d0c5); }
+  .xp-btn:hover { box-shadow: inset 0 0 0 2px #f8b636; }
+  .xp-btn:focus { outline: 0; box-shadow: inset 0 0 0 2px #98b8ea; }
+
+  /* ===== Windows ===== */
+  .win {
+    position: absolute; display: flex; flex-direction: column;
+    background: #ece9d8; border: 3px solid #0831d9; border-top: 0; border-radius: 8px 8px 0 0;
+    box-shadow: 2px 3px 8px rgba(0,0,0,.5); min-width: 200px; min-height: 120px;
+  }
+  .win.inactive { border-color: #7a96df; }
+  .titlebar {
+    height: 28px; flex: none; display: flex; align-items: center; gap: 4px; padding: 0 3px 0 6px;
+    margin: 0 -3px; border-radius: 8px 8px 0 0; color: #fff; font: 14px var(--font-title);
+    text-shadow: 1px 1px 0 #0a1c6e;
+    background: linear-gradient(#0997ff 0%, #0053ee 12%, #0050ee 50%, #0066ff 88%, #0050d0 100%);
+  }
+  .win.inactive .titlebar { background: linear-gradient(#7697e7, #7a96df 50%, #7b9be8); }
+  .titlebar img { width: 16px; height: 16px; }
+  .titlebar .title { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tbtn {
+    width: 21px; height: 21px; border: 1px solid #fff; border-radius: 3px; color: #fff; font: bold 12px var(--font-ui);
+    background: linear-gradient(135deg, #5b8cf5, #2456d6); display: flex; align-items: center; justify-content: center; padding: 0;
+  }
+  .tbtn.close { background: linear-gradient(135deg, #e9876b, #c8381a); }
+  .tbtn:disabled { opacity: .6; }
+  .win-body { flex: 1; min-height: 0; background: #fff; border: 1px solid #7f9db9; margin: 0 2px 2px; position: relative; overflow: auto; }
+  .win.dragging .win-body, .win.resizing .win-body { pointer-events: none; }
+
+  /* resize handles */
+  .rz { position: absolute; z-index: 5; }
+  .rz.n { top: -3px; left: 6px; right: 6px; height: 5px; cursor: n-resize; }
+  .rz.s { bottom: -3px; left: 6px; right: 6px; height: 5px; cursor: s-resize; }
+  .rz.e { right: -3px; top: 6px; bottom: 6px; width: 5px; cursor: e-resize; }
+  .rz.w { left: -3px; top: 6px; bottom: 6px; width: 5px; cursor: w-resize; }
+  .rz.ne { top: -3px; right: -3px; width: 9px; height: 9px; cursor: ne-resize; }
+  .rz.nw { top: -3px; left: -3px; width: 9px; height: 9px; cursor: nw-resize; }
+  .rz.se { bottom: -3px; right: -3px; width: 9px; height: 9px; cursor: se-resize; }
+  .rz.sw { bottom: -3px; left: -3px; width: 9px; height: 9px; cursor: sw-resize; }
+
+  /* ===== The locked browser window ===== */
+  #browser { left: 0; top: 0; width: 50vw; height: 100%; z-index: 1; border-radius: 0; }
+  #browser .titlebar { border-radius: 0; }
+  #browser .menubar, #browser .toolbar, #browser .statusbar { background: #ece9d8; flex: none; padding: 2px 6px; color: #000; }
+  #browser .menubar span { margin-right: 12px; }
+  #browser .toolbar { display: flex; gap: 6px; align-items: center; border-top: 1px solid #fff; border-bottom: 1px solid #aca899; }
+  #browser .tabbar { flex: none; display: flex; align-items: flex-end; gap: 2px; height: 27px; padding: 3px 6px 0; overflow: hidden;
+    background: linear-gradient(#e9e7da, #d6d3c3); border-bottom: 1px solid #7f9db9; }
+  .tab { display: flex; align-items: center; gap: 4px; flex: 1 1 0; min-width: 0; max-width: 170px; height: 22px; padding: 0 8px; color: #000;
+    font: 11px var(--font-ui); border: 1px solid #aca899; border-bottom: 0; border-radius: 4px 4px 0 0; background: linear-gradient(#f4f3ee, #dcdacd); }
+  .tab span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tab img { width: 16px; height: 16px; flex: none; }
+  .tab:hover { background: linear-gradient(#fff, #e6e4d8); }
+  .tab.active { height: 24px; background: #fff; border-color: #7f9db9; }
+  #browser .address { flex: 1; background: #fff; border: 1px solid #7f9db9; padding: 2px 4px; }
+  #browser .statusbar { border-top: 1px solid #aca899; }
+  #browser iframe { width: 100%; height: 100%; border: 0; display: block; }
+  #browser .win-body { overflow: hidden; }
+
+  /* ===== Explorer & viewer content ===== */
+  .thumbs { display: flex; flex-wrap: wrap; gap: 10px; padding: 10px; align-content: flex-start; }
+  .thumb { width: 100px; text-align: center; padding: 4px; }
+  .thumb img { width: 90px; height: 70px; object-fit: cover; border: 1px solid #aca899; background: #eee; box-shadow: 1px 1px 3px rgba(0,0,0,.3); }
+  .thumb.folder img { width: 48px; height: 48px; margin: 11px auto; object-fit: contain; border: 0; background: none; box-shadow: none; display: block; }
+  .thumb:hover { background: #e8f0fb; }
+  .viewer { width: 100%; height: 100%; background: #000; display: flex; align-items: center; justify-content: center; }
+  .viewer img { max-width: 100%; max-height: 100%; object-fit: contain; }
+  .statusline { flex: none; background: #ece9d8; padding: 2px 6px; border-top: 1px solid #aca899; }
+
+  /* ===== Taskbar ===== */
+  #taskbar {
+    position: fixed; left: 0; right: 0; bottom: 0; height: var(--taskbar-h); z-index: 99999; display: flex; align-items: center;
+    background: linear-gradient(#3168d5, #245edb 10%, #245edb 90%, #1941a5); border-top: 1px solid #5a8bf0;
+  }
+  #start { display: flex; align-items: center; gap: 6px; }
+  #start img { height: 22px; width: auto; }
+  #start {
+    height: 100%; padding: 0 22px 0 10px; border: 0; border-radius: 0 10px 10px 0; color: #fff; font: italic 19px var(--font-title);
+    text-shadow: 1px 1px 2px #000; background: linear-gradient(#5ab552, #3a9a35 50%, #2d8a2c);
+  }
+  #tasks { flex: 1; display: flex; gap: 3px; padding: 0 6px; overflow: hidden; }
+  .task {
+    max-width: 160px; flex: 1; height: 22px; padding: 0 8px; color: #fff; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    background: #3c81f3; border: 1px solid #1b4fb5; border-radius: 3px; font: 11px var(--font-ui);
+  }
+  .task { display: flex; align-items: center; gap: 5px; }
+  .task img { width: 16px; height: 16px; flex: none; }
+  .task span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .task.active { background: #1e52b7; box-shadow: inset 1px 1px 3px rgba(0,0,0,.5); }
+  #clock { height: 100%; padding: 0 14px; display: flex; align-items: center; color: #fff; background: linear-gradient(#0f9bea, #1290e8); border-left: 1px solid #1b4fb5; }
+</style>
+</head>
+<body>
+
+<div id="desktop">
+  <!-- The browser: fixed in place, no drag, no resize, no close -->
+  <div class="win" id="browser">
+    <div class="titlebar">
+      <img data-icon="ie" alt="">
+      <span class="title">It Came From the Family Computer - Microsoft Internet Explorer</span>
+      <button class="tbtn" disabled>_</button>
+      <button class="tbtn" disabled>&#9633;</button>
+      <button class="tbtn close" disabled>&#10005;</button>
+    </div>
+    <div class="menubar"><span>File</span><span>Edit</span><span>View</span><span>Favorites</span><span>Tools</span><span>Help</span></div>
+    <div class="toolbar">Address <div class="address">http://www.familycomputer.com/</div></div>
+    <div class="tabbar" id="tabs"></div>
+    <div class="win-body"><iframe src="slideshow.html" title="Slideshow"></iframe><div class="page-cover" id="page-cover" hidden></div></div>
+    <div class="statusbar">Done</div>
+  </div>
+
+  <div id="icons"></div>
+</div>
+
+<div id="taskbar">
+  <button id="start"><img src="assets/icons/windowslogo.png" alt="" onerror="this.style.display='none'"><span>start</span></button>
+  <div id="tasks"></div>
+  <div id="clock"></div>
+</div>
+
+<script>
+/* =========================================================
+   CONFIG: edit these to change icons, folders and photos
+   ========================================================= */
+const ICON_PATHS = {                      // drop these files into assets/icons/
+  ie: 'assets/icons/ie.png',
+  folder: 'assets/icons/folder.png',
+  folderOpen: 'assets/icons/folder-open.png',   // shown on the desktop while that folder's window is open
+  picture: 'assets/icons/picture.png',
+  warning: 'assets/icons/warning.png',    // popups (title bar + taskbar)
+  game: 'assets/icons/game.png'          // desktop icon for Pong
+};
+const FOLDERS = [
+  { name: 'pics', icon: 'folder', iconOpen: 'folderOpen',
+    images: ['family/1.jpg', 'family/2.jpg', 'family/3.jpg', 'family/4.jpg', 'family/5.jpg', 'family/6.jpg'] },
+  { name: 'school stuff', icon: 'folder', iconOpen: 'folderOpen',
+    // An entry can be a picture file, or a sub-folder { name, images } that opens its own window.
+    // The "do not open" folder is hidden in the middle of the pictures.
+    images: ['school/1.jpg', 'school/2.jpg', 'school/3.jpg', 'school/4.jpg', 'school/5.jpg',
+      { name: 'do not open', icon: 'folder',
+        images: ['school/do-not-open/1.jpg', 'school/do-not-open/2.jpg', 'school/do-not-open/3.jpg', 'school/do-not-open/4.jpg'] },
+      'school/6.jpg', 'school/7.jpg'] }
+];
+const PHOTO_DIR = 'assets/photos/';       // images live here
+
+/* Popups: gifs shown in random popup windows. Tumblr links can break or be blocked, so for the
+   exhibit, download the gifs into assets/popups/ and list them here as 'assets/popups/1.gif', etc. */
+const POPUP_GIFS = [
+  'https://64.media.tumblr.com/985c29ee59fb7c9832d1c48c2c029c27/2622a07d55b52c4c-f1/s500x750/4a8f7c5d90cf1e1bf784ac833cd30a90603ae01b.gif',
+  'https://64.media.tumblr.com/a2ae4d92f308490cab06c07e5d468661/2622a07d55b52c4c-e5/s500x750/0e7937d2ce7fd0153ee5ca29c71446021ce63321.gif',
+  'https://64.media.tumblr.com/19faca1d77354a5f5c4a9eb9eb8efac7/2622a07d55b52c4c-e3/s500x750/fb2c19e2305d91dfc094006572f2b74cf212dffc.gif',
+  'https://64.media.tumblr.com/a238adf1ffbd5ef8ab15d44f40912cea/2622a07d55b52c4c-dd/s500x750/19872645c55680f656ca0cf41589d4188b660548.gif',
+  'https://64.media.tumblr.com/4e33b7914316ad8cbe8f751d9b431a3d/2622a07d55b52c4c-2d/s500x750/d3fd5792f36777bfe75b54399ab58a0975501f49.gif',
+  'https://64.media.tumblr.com/42b71141c1d0082c414be1a39e2798aa/9ee2fc422e7f9978-83/s500x750/1bd190f643f39c50313ed1fda575237daf8a5207.gif',
+  'https://64.media.tumblr.com/1c7adf82dcb623e9471620e02277f46f/9ee2fc422e7f9978-90/s500x750/e87ff33fa2723480d7530f03c26dbe3edaad4221.gif',
+  'https://64.media.tumblr.com/eeb83899f8b1f45e8e12eed25a494293/9ee2fc422e7f9978-89/s500x750/40945c6fa75dd143b203c1fea2b7a8260c7051db.gif',
+  'https://64.media.tumblr.com/28642ef664557b0c72a250daa7d3669d/9ee2fc422e7f9978-99/s500x750/3eb96bcc38bb3a27e4ed802832467ee9adfa5ea3.gif'
+];
+const POPUP = {
+  firstDelay: 8000,        // ms before the first popup
+  minGap: 20000,           // random wait between popups (ms)
+  maxGap: 45000,
+  maxOpen: 3,              // never more than this many popups on screen
+  respawnChance: 0.3,      // chance that closing a popup makes another one appear
+  sizeMin: 0.6,            // popup size as a fraction of the gif's real size, picked at random each time
+  sizeMax: 1.0,
+  cropY: 0                 // trim this fraction (0 to 0.3) off the top AND bottom of every gif, e.g. 0.1 = 10%.
+                           // Use it if the gifs themselves have black bars baked in.
+};
+const POPUP_TITLES = ['Congratulations!', 'You are a winner!', 'Warning!', 'Microsoft Internet Explorer', 'Special Offer', 'Message from webpage'];
+
+/* ---------- helpers ---------- */
+const FALLBACK_ICON = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48"><rect width="48" height="48" rx="6" fill="#f2d675" stroke="#a88b2b"/></svg>');
+const FALLBACK_PHOTO = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600"><rect width="800" height="600" fill="#ccc"/><text x="400" y="310" font-size="40" text-anchor="middle" fill="#666" font-family="Tahoma">placeholder photo</text></svg>');
+
+function iconSrc(key) { return ICON_PATHS[key] || key; }
+function withFallback(img, fallback) { img.onerror = () => { img.onerror = null; img.src = fallback; }; }
+document.querySelectorAll('img[data-icon]').forEach(img => { img.src = iconSrc(img.dataset.icon); withFallback(img, FALLBACK_ICON); });
+
+/* ---------- window manager ---------- */
+let zTop = 10, cascade = 0;
+const tasks = document.getElementById('tasks');
+const desktop = document.getElementById('desktop');
+const allWins = [];
+
+function buildTask(icon, title) {
+  const task = document.createElement('button');
+  task.className = 'task';
+  task.innerHTML = '<img alt=""><span></span>';
+  const img = task.querySelector('img'); img.src = iconSrc(icon); withFallback(img, FALLBACK_ICON);
+  task.querySelector('span').textContent = title;
+  return task;
+}
+
+function focusWin(w) {
+  allWins.forEach(x => { x.el.classList.add('inactive'); x.task.classList.remove('active'); });
+  w.el.classList.remove('inactive'); w.task.classList.add('active');
+  w.el.style.zIndex = ++zTop;
+}
+
+function createWindow({ title, icon, body, width = 480, height = 360, status, onClose }) {
+  const el = document.createElement('div');
+  el.className = 'win';
+  const dw = desktop.clientWidth, dh = desktop.clientHeight;
+  width = Math.min(width, dw - 20); height = Math.min(height, dh - 20);
+  const off = (cascade++ % 6) * 26;
+  el.style.cssText = `width:${width}px;height:${height}px;left:${Math.max(0, dw / 2 + 30 + off)}px;top:${40 + off}px;`;
+  if (parseFloat(el.style.left) + width > dw) el.style.left = Math.max(0, dw - width - 10) + 'px';
+
+  el.innerHTML = `
+    <div class="titlebar"><img alt=""><span class="title"></span>
+      <button class="tbtn min">_</button><button class="tbtn max">&#9633;</button><button class="tbtn close">&#10005;</button></div>
+    <div class="win-body"></div>${status ? '<div class="statusline"></div>' : ''}
+    ${['n','s','e','w','ne','nw','se','sw'].map(d => `<div class="rz ${d}" data-dir="${d}"></div>`).join('')}`;
+  const tIcon = el.querySelector('.titlebar img'); tIcon.src = iconSrc(icon); withFallback(tIcon, FALLBACK_ICON);
+  el.querySelector('.title').textContent = title;
+  el.querySelector('.win-body').appendChild(body);
+  if (status) el.querySelector('.statusline').textContent = status;
+
+  const task = buildTask(icon, title);
+  tasks.appendChild(task);
+
+  const w = { el, task, maximized: false, saved: null };
+  allWins.push(w);
+  desktop.appendChild(el);
+  focusWin(w);
+
+  const close = () => { el.remove(); task.remove(); allWins.splice(allWins.indexOf(w), 1); if (onClose) onClose();
+    const top = allWins.filter(x => x.el.style.display !== 'none').sort((a, b) => (+b.el.style.zIndex || 0) - (+a.el.style.zIndex || 0))[0];
+    if (top) focusWin(top); };
+  const minimize = () => { el.style.display = 'none'; task.classList.remove('active'); };
+  const restore = () => { el.style.display = 'flex'; focusWin(w); };
+  const toggleMax = () => {
+    if (!w.maximized) { w.saved = el.style.cssText; el.style.left = el.style.top = '0'; el.style.width = dw2() + 'px'; el.style.height = desktop.clientHeight + 'px'; }
+    else el.style.cssText = w.saved;
+    w.maximized = !w.maximized; focusWin(w);
+  };
+  const dw2 = () => desktop.clientWidth;
+
+  el.querySelector('.close').onclick = close;
+  el.querySelector('.min').onclick = minimize;
+  el.querySelector('.max').onclick = toggleMax;
+  el.querySelector('.titlebar').ondblclick = e => { if (!e.target.closest('.tbtn')) toggleMax(); };
+  task.onclick = () => { if (el.style.display === 'none') restore(); else if (task.classList.contains('active')) minimize(); else focusWin(w); };
+  el.addEventListener('pointerdown', () => focusWin(w));
+
+  /* drag by title bar */
+  el.querySelector('.titlebar').addEventListener('pointerdown', e => {
+    if (e.target.closest('.tbtn') || w.maximized) return;
+    const sx = e.clientX, sy = e.clientY, ox = el.offsetLeft, oy = el.offsetTop;
+    el.classList.add('dragging');
+    const move = ev => {
+      el.style.left = Math.min(Math.max(ox + ev.clientX - sx, -width + 80), desktop.clientWidth - 80) + 'px';
+      el.style.top = Math.min(Math.max(oy + ev.clientY - sy, 0), desktop.clientHeight - 28) + 'px';
+    };
+    const up = () => { el.classList.remove('dragging'); removeEventListener('pointermove', move); removeEventListener('pointerup', up); };
+    addEventListener('pointermove', move); addEventListener('pointerup', up);
+  });
+
+  /* resize from edges and corners */
+  el.querySelectorAll('.rz').forEach(h => h.addEventListener('pointerdown', e => {
+    if (w.maximized) return;
+    e.stopPropagation(); focusWin(w);
+    const d = h.dataset.dir, sx = e.clientX, sy = e.clientY;
+    const r = { x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight };
+    const minW = 200, minH = 120;
+    el.classList.add('resizing');
+    const move = ev => {
+      const dx = ev.clientX - sx, dy = ev.clientY - sy;
+      if (d.includes('e')) el.style.width = Math.max(minW, r.w + dx) + 'px';
+      if (d.includes('s')) el.style.height = Math.max(minH, r.h + dy) + 'px';
+      if (d.includes('w')) { const nw = Math.max(minW, r.w - dx); el.style.width = nw + 'px'; el.style.left = r.x + (r.w - nw) + 'px'; }
+      if (d.includes('n')) { const nh = Math.max(minH, r.h - dy); el.style.height = nh + 'px'; el.style.top = r.y + (r.h - nh) + 'px'; }
+    };
+    const up = () => { el.classList.remove('resizing'); removeEventListener('pointermove', move); removeEventListener('pointerup', up); };
+    addEventListener('pointermove', move); addEventListener('pointerup', up);
+  }));
+  return w;
+}
+
+/* Internet Explorer is always on the taskbar. It is registered as a window so it gets focus styling,
+   but it has no close or minimize, so it can never be removed. */
+const ieTask = buildTask('ie', document.querySelector('#browser .titlebar .title').textContent);
+tasks.appendChild(ieTask);
+const ieWin = { el: document.getElementById('browser'), task: ieTask };
+allWins.push(ieWin);
+ieTask.onclick = () => focusWin(ieWin);
+ieWin.el.addEventListener('pointerdown', () => focusWin(ieWin));
+focusWin(ieWin);
+
+/* ---------- image viewer & folder windows ---------- */
+function openImage(src, name) {
+  const body = document.createElement('div'); body.className = 'viewer';
+  const img = document.createElement('img'); img.src = src; withFallback(img, FALLBACK_PHOTO);
+  body.appendChild(img);
+  createWindow({ title: name + ' - Windows Picture and Fax Viewer', icon: 'picture', body, width: 560, height: 440 });
+}
+
+function setItemIcon(item, open) {
+  if (!item.iconImg) return;
+  item.iconImg.onerror = null; item.iconImg.src = iconSrc(open && item.iconOpen ? item.iconOpen : item.icon); withFallback(item.iconImg, FALLBACK_ICON);
+}
+
+function openFolder(folder) {
+  // already open? just bring it to the front
+  if (folder.win && allWins.includes(folder.win)) { folder.win.el.style.display = 'flex'; focusWin(folder.win); return; }
+  const body = document.createElement('div'); body.className = 'thumbs';
+  folder.images.forEach(file => {
+    if (typeof file === 'object') {                      // a sub-folder inside this folder
+      const f = document.createElement('div'); f.className = 'thumb folder';
+      f.innerHTML = '<img alt=""><div></div>';
+      const fi = f.querySelector('img'); fi.src = iconSrc(file.icon || 'folder'); withFallback(fi, FALLBACK_ICON);
+      f.querySelector('div').textContent = file.name;
+      f.onclick = () => openFolder(file);                // opens its own window
+      body.appendChild(f);
+      return;
+    }
+    const name = file.split('/').pop();
+    const t = document.createElement('div'); t.className = 'thumb';
+    t.innerHTML = '<img alt=""><div></div>';
+    const img = t.querySelector('img'); img.src = PHOTO_DIR + file; withFallback(img, FALLBACK_PHOTO);
+    t.querySelector('div').textContent = name;
+    t.onclick = () => openImage(PHOTO_DIR + file, name);   // single click opens larger view
+    body.appendChild(t);
+  });
+  const setDesktopIcon = key => { if (folder.iconImg) { folder.iconImg.onerror = null; folder.iconImg.src = iconSrc(key); withFallback(folder.iconImg, FALLBACK_ICON); } };
+  setDesktopIcon(folder.iconOpen || folder.icon);                       // desktop icon switches to the open folder
+  folder.win = createWindow({ title: folder.name, icon: folder.icon, body, width: 460, height: 340,
+    status: folder.images.length + ' object(s)', onClose: () => setDesktopIcon(folder.icon) });  // and back on close
+}
+
+/* ---------- Pong ---------- */
+function openPong(item) {
+  if (item.win && allWins.includes(item.win)) { item.win.el.style.display = 'flex'; focusWin(item.win); return; }
+  const W = 600, H = 400, PW = 10, PH = 70, WIN_SCORE = 5;
+  const wrap = document.createElement('div'); wrap.className = 'game';
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  wrap.appendChild(cv);
+  const ctx = cv.getContext('2d');
+
+  let you = H / 2 - PH / 2, cpu = H / 2 - PH / 2, yS = 0, cS = 0;
+  let ball = { x: W / 2, y: H / 2, vx: 0, vy: 0 };
+  let state = 'ready';            // ready | playing | over
+  let msg = 'Click to play', raf = 0, up = false, down = false;
+
+  const serve = dir => {
+    ball = { x: W / 2, y: H / 2, vx: 4 * dir, vy: (Math.random() * 4 - 2) };
+  };
+  const clamp = y => Math.max(0, Math.min(H - PH, y));
+
+  cv.addEventListener('pointermove', e => {          // mouse / touch moves your paddle
+    const r = cv.getBoundingClientRect();
+    you = clamp((e.clientY - r.top) * (H / r.height) - PH / 2);
+  });
+  cv.addEventListener('pointerdown', () => {
+    if (state !== 'playing') { yS = cS = 0; state = 'playing'; serve(Math.random() < .5 ? -1 : 1); }
+  });
+
+  const isActive = () => w.task.classList.contains('active');
+  const keys = e => {
+    if (!isActive() || !['ArrowUp', 'ArrowDown', 'w', 's'].includes(e.key)) return;
+    e.preventDefault();
+    const on = e.type === 'keydown';
+    if (e.key === 'ArrowUp' || e.key === 'w') up = on; else down = on;
+  };
+  addEventListener('keydown', keys); addEventListener('keyup', keys);
+
+  function step() {
+    if (up) you = clamp(you - 6);
+    if (down) you = clamp(you + 6);
+    cpu = clamp(cpu + Math.max(-3.6, Math.min(3.6, ball.y - PH / 2 - cpu)));   // limited-speed computer paddle
+    ball.x += ball.vx; ball.y += ball.vy;
+    if (ball.y < 4 || ball.y > H - 4) ball.vy *= -1;
+    const hit = (px, py) => ball.y > py && ball.y < py + PH;
+    if (ball.vx < 0 && ball.x < 20 + PW && ball.x > 20 && hit(20, you)) { ball.vx = Math.abs(ball.vx) * 1.06; ball.vy += (ball.y - (you + PH / 2)) * 0.12; }
+    if (ball.vx > 0 && ball.x > W - 20 - PW && ball.x < W - 20 && hit(W - 30, cpu)) { ball.vx = -Math.abs(ball.vx) * 1.06; ball.vy += (ball.y - (cpu + PH / 2)) * 0.12; }
+    if (ball.x < 0) { cS++; serve(1); } else if (ball.x > W) { yS++; serve(-1); }
+    if (yS >= WIN_SCORE || cS >= WIN_SCORE) { state = 'over'; msg = (yS > cS ? 'You win!' : 'Computer wins') + ' - click to play again'; }
+  }
+
+  function draw(paused) {
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#fff'; ctx.setLineDash([10, 12]); ctx.strokeStyle = '#fff';
+    ctx.beginPath(); ctx.moveTo(W / 2, 0); ctx.lineTo(W / 2, H); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillRect(20, you, PW, PH); ctx.fillRect(W - 30, cpu, PW, PH);
+    if (state === 'playing') ctx.fillRect(ball.x - 5, ball.y - 5, 10, 10);
+    ctx.font = '40px Tahoma, "tahoma", sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(yS, W / 2 - 60, 50); ctx.fillText(cS, W / 2 + 60, 50);
+    if (state !== 'playing' || paused) { ctx.font = '20px Tahoma, "tahoma", sans-serif'; ctx.fillText(paused && state === 'playing' ? 'Paused' : msg, W / 2, H / 2 + 60); }
+  }
+
+  function loop() {
+    const paused = !isActive();                     // pauses when you click away or minimize
+    if (state === 'playing' && !paused) step();
+    draw(paused);
+    raf = requestAnimationFrame(loop);
+  }
+
+  const w = createWindow({
+    title: 'Pong', icon: item.icon, body: wrap, width: 540, height: 400,
+    onClose: () => {
+      cancelAnimationFrame(raf); removeEventListener('keydown', keys); removeEventListener('keyup', keys);
+      item.win = null; setItemIcon(item, false);
+    }
+  });
+  item.win = w;
+  loop();
+}
+
+/* ---------- desktop icons (draggable) ---------- */
+const ITEMS = [...FOLDERS, { name: 'Pong', icon: 'game', open: openPong }];
+const iconsEl = document.getElementById('icons');
+ITEMS.forEach((folder, i) => {
+  const el = document.createElement('div'); el.className = 'icon';
+  el.style.left = (desktop.clientWidth / 2 + 24) + 'px'; el.style.top = (12 + i * 96) + 'px';   // starting spot
+  el.innerHTML = '<img alt=""><span></span>';
+  const img = el.querySelector('img'); img.src = iconSrc(folder.icon); withFallback(img, FALLBACK_ICON);
+  folder.iconImg = img;
+  el.querySelector('span').textContent = folder.name;
+  el.onclick = e => { e.stopPropagation(); };
+  el.ondblclick = () => (folder.open ? folder.open(folder) : openFolder(folder));
+  makeDraggable(el);
+  iconsEl.appendChild(el);
+});
+/* drag an icon anywhere on the right-hand side of the desktop (the browser covers the left half) */
+function makeDraggable(el) {
+  el.addEventListener('pointerdown', e => {
+    select(el);
+    const sx = e.clientX, sy = e.clientY, ox = el.offsetLeft, oy = el.offsetTop;
+    let moved = false;
+    el.setPointerCapture(e.pointerId);
+    const move = ev => {
+      if (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 4) return;   // small wiggle = just a click
+      moved = true;
+      const minX = document.getElementById('browser').offsetWidth;
+      el.style.left = Math.min(Math.max(ox + ev.clientX - sx, minX), desktop.clientWidth - el.offsetWidth) + 'px';
+      el.style.top = Math.min(Math.max(oy + ev.clientY - sy, 0), desktop.clientHeight - el.offsetHeight) + 'px';
+    };
+    const up = () => { el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); };
+    el.addEventListener('pointermove', move); el.addEventListener('pointerup', up);
+  });
+}
+function select(el) { document.querySelectorAll('.icon').forEach(i => i.classList.toggle('selected', i === el)); }
+desktop.addEventListener('pointerdown', e => { if (e.target === desktop || e.target === iconsEl) select(null); });
+
+addEventListener('resize', () => document.querySelectorAll('.icon').forEach(el => {
+  el.style.left = Math.min(Math.max(el.offsetLeft, document.getElementById('browser').offsetWidth), desktop.clientWidth - el.offsetWidth) + 'px';
+  el.style.top = Math.min(el.offsetTop, desktop.clientHeight - el.offsetHeight) + 'px';
+}));
+
+/* ---------- message boxes & the age question ---------- */
+const DIALOG_ICONS = {
+  question: '<svg width="32" height="32" viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="#2b6fd6" stroke="#fff" stroke-width="2"/><text x="16" y="23" text-anchor="middle" font-size="20" font-weight="bold" fill="#fff" font-family="Tahoma,sans-serif">?</text></svg>',
+  warning: '<svg width="32" height="32" viewBox="0 0 32 32"><polygon points="16,3 30,28 2,28" fill="#f5c518" stroke="#8a6d00" stroke-width="1.5" stroke-linejoin="round"/><text x="16" y="25" text-anchor="middle" font-size="18" font-weight="bold" fill="#000" font-family="Tahoma,sans-serif">!</text></svg>'
+};
+
+// Modal XP message box: nothing else can be clicked until a button is pressed (the X is disabled on purpose)
+function showDialog({ message, icon, buttons }) {
+  const shield = document.createElement('div'); shield.className = 'modal-shield';
+  const dlg = document.createElement('div'); dlg.className = 'win dialog';
+  dlg.innerHTML = `<div class="titlebar"><img alt=""><span class="title">Microsoft Internet Explorer</span><button class="tbtn close" disabled>&#10005;</button></div>
+    <div class="dialog-body"><div class="dlg-icon"></div><div class="dlg-msg"></div></div><div class="dialog-buttons"></div>`;
+  const tIcon = dlg.querySelector('.titlebar img'); tIcon.onerror = () => { tIcon.style.display = 'none'; }; tIcon.src = iconSrc('ie');
+  dlg.querySelector('.dlg-icon').innerHTML = DIALOG_ICONS[icon] || '';
+  dlg.querySelector('.dlg-msg').textContent = message;
+  const close = () => { shield.remove(); dlg.remove(); };
+  buttons.forEach(b => {
+    const btn = document.createElement('button'); btn.className = 'xp-btn'; btn.textContent = b.label;
+    btn.onclick = () => { close(); if (b.onClick) b.onClick(); };
+    dlg.querySelector('.dialog-buttons').appendChild(btn);
+  });
+  document.body.append(shield, dlg);
+  dlg.querySelector('.xp-btn').focus();
+}
+
+// The second popup is picked at random from this list (edit freely)
+const SCOLD_MESSAGES = [
+  "You really shouldn't be doing this.",
+  "Your parents are bound to find out.",
+  "You know this is wrong, right?",
+  "This isn't safe for a kid your age.",
+  "You should probably head back to a safer site.",
+  "You might want to ask an adult before continuing.",
+  "This is not appropriate for someone under 18.",
+  "You should probably close this window and go play outside.",
+  "You might want to consider doing something else."
+];
+
+// Both answers are "No", and either one leads to a random follow-up.
+// The website stays hidden behind a blank page until the follow-up is dismissed.
+function showAgeGate() {
+  if (document.querySelector('.dialog')) return;      // never stack two
+  const cover = document.getElementById('page-cover');
+  cover.hidden = false;                               // site is inaccessible from this moment
+  const scold = () => showDialog({
+    icon: 'warning',
+    message: SCOLD_MESSAGES[Math.floor(Math.random() * SCOLD_MESSAGES.length)],
+    buttons: [{ label: 'I know', onClick: () => { cover.hidden = true; } }]   // cleared: the site is revealed
+  });
+  showDialog({ icon: 'question', message: 'Are you over the age of 18?',
+    buttons: [{ label: 'No', onClick: scold }, { label: 'No', onClick: scold }] });
+}
+
+/* ---------- browser tabs (one per slideshow slide) ---------- */
+const tabbar = document.getElementById('tabs');
+const frame = document.querySelector('#browser iframe');
+const addrEl = document.querySelector('#browser .address');
+const browserTitle = document.querySelector('#browser .titlebar .title');
+const DEFAULT_ADDR = addrEl.textContent;
+
+let lastTabIndex = -1;
+addEventListener('message', e => {
+  if (e.source !== frame.contentWindow || !e.data || e.data.type !== 'slide') return;
+  const { index, titles, url, ageGate } = e.data;
+  tabbar.innerHTML = '';
+  titles.forEach((title, i) => {
+    const tab = document.createElement('div');
+    tab.className = 'tab' + (i === index ? ' active' : '');
+    tab.innerHTML = '<img alt=""><span></span>';
+    const icon = tab.querySelector('img'); icon.onerror = () => { icon.style.display = 'none'; }; icon.src = iconSrc('ie');
+    tab.querySelector('span').textContent = title;
+    tab.title = title;
+    tab.onclick = () => frame.contentWindow.postMessage({ type: 'goto', index: i }, '*');   // clicking a tab changes slide
+    tabbar.appendChild(tab);
+  });
+  addrEl.textContent = url || DEFAULT_ADDR;
+  browserTitle.textContent = titles[index] + ' - Microsoft Internet Explorer';
+  ieTask.querySelector('span').textContent = browserTitle.textContent;
+  if (ageGate && index !== lastTabIndex) showAgeGate();   // every time one of these tabs is opened or reopened
+  lastTabIndex = index;
+});
+frame.addEventListener('load', () => frame.contentWindow.postMessage({ type: 'sync' }, '*'));   // ask the slideshow for its tabs
+
+/* ---------- popups ---------- */
+let popupsOpen = 0;
+function openPopup() {
+  if (popupsOpen >= POPUP.maxOpen || !POPUP_GIFS.length) return;
+  const src = POPUP_GIFS[Math.floor(Math.random() * POPUP_GIFS.length)];
+  const img = new Image();
+  img.referrerPolicy = 'no-referrer';
+  img.onerror = () => {};                               // gif failed to load: skip this popup quietly
+  img.onload = () => {
+    const dw = desktop.clientWidth, dh = desktop.clientHeight, minX = document.getElementById('browser').offsetWidth;
+    const c = POPUP.cropY;                                   // fraction trimmed off the top and bottom of each gif
+    const visH = img.naturalHeight * (1 - 2 * c);            // height of the part that is shown
+    // each popup gets a random size between sizeMin and sizeMax of the gif's real size (never bigger than the free space)
+    const want = POPUP.sizeMin + Math.random() * (POPUP.sizeMax - POPUP.sizeMin);
+    const scale = Math.min(want, (dw - minX - 40) / img.naturalWidth, (dh - 90) / visH);
+    const iw = Math.round(img.naturalWidth * scale), ih = Math.round(visH * scale);
+
+    // the gif is positioned inside a clipped box, so it can be trimmed without leaving any bars
+    const box = document.createElement('div');
+    box.style.cssText = 'position:relative;width:100%;height:100%;overflow:hidden;';
+    img.style.cssText = `position:absolute;left:0;width:100%;top:${-c / (1 - 2 * c) * 100}%;height:${100 / (1 - 2 * c)}%;display:block;`;
+    box.appendChild(img);
+
+    popupsOpen++;
+    const pop = createWindow({
+      title: POPUP_TITLES[Math.floor(Math.random() * POPUP_TITLES.length)], icon: 'warning', body: box, width: iw + 12, height: ih + 35,
+      onClose: () => { popupsOpen--; if (Math.random() < POPUP.respawnChance) setTimeout(openPopup, 700); }
+    });
+    pop.el.style.minWidth = '60px'; pop.el.style.minHeight = '40px';   // lift the normal window minimums so short banners fit exactly
+    // measure the real window frame and adjust so the picture fits exactly
+    const wb = pop.el.querySelector('.win-body');
+    pop.el.style.width = (pop.el.offsetWidth + iw - wb.clientWidth) + 'px';
+    pop.el.style.height = (pop.el.offsetHeight + ih - wb.clientHeight) + 'px';
+    pop.el.style.left = (minX + Math.random() * Math.max(0, dw - minX - pop.el.offsetWidth)) + 'px';   // random spot on the right half
+    pop.el.style.top = (Math.random() * Math.max(0, dh - pop.el.offsetHeight)) + 'px';
+  };
+  img.src = src;
+}
+(function schedulePopup(first) {
+  const wait = first ? POPUP.firstDelay : POPUP.minGap + Math.random() * (POPUP.maxGap - POPUP.minGap);
+  setTimeout(() => { openPopup(); schedulePopup(false); }, wait);
+})(true);
+
+/* ---------- clock ---------- */
+const clock = document.getElementById('clock');
+(function tick() { clock.textContent = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); setTimeout(tick, 10000); })();
+</script>
+</body>
+</html>

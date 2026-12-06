@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>It Came From the Family Computer</title>
+<style>
+  /* Same cursors as the desktop (the iframe is a separate document) */
+  * { cursor: url("assets/cursors/SmoothArrow.cur"), default; }
+
+  /* Minimal layout only: no decoration yet */
+  html, body { margin: 0; height: 100%; background: #000; color: #fff; font-family: sans-serif; overflow: hidden; }
+
+  .slide { display: none; position: fixed; inset: 0; }
+  .slide.active { display: block; }
+
+  /* Video slides */
+  .slide.video video { width: 100%; height: 100%; object-fit: contain; background: #000; }
+
+  /* Fake webpage slides: each gets its own style later */
+  .slide.page { background: #fff; color: #000; overflow-y: auto; }
+
+  /* Embedded real website: viewable and scrollable, but not clickable.
+     The slide itself scrolls; the iframe inside is a tall, inert picture of the page. */
+  .slide.embed { background: #fff; overflow-y: auto; }
+  .slide.embed iframe {
+    display: block; width: 100%; border: 0;
+    height: 5000px;          /* total scrollable height: raise or lower per site */
+    pointer-events: none;    /* blocks clicks, links, and hovers inside the page */
+  }
+
+</style>
+</head>
+<body>
+
+<!-- ===== SLIDES (in order) ===== -->
+<!-- Video slides: swap the src for your real mp4 files -->
+<section class="slide video" data-title="CBS News Election Night LIVE">
+  <video src="videos/video1.mp4" muted loop playsinline></video>
+</section>
+
+<!-- Embedded real website (look and scroll only). Replace the src with your URL,
+     and adjust the iframe height in the CSS (.slide.embed iframe) to fit the page. -->
+<section class="slide embed" data-title="Newgrounds" data-age-gate data-url="http://www.newgrounds.com/">
+  <iframe src="https://web.archive.org/web/20040930224617if_/http://newgrounds.com/" scrolling="no" tabindex="-1"
+          sandbox="allow-scripts allow-same-origin" title="Embedded website"></iframe>
+</section>
+
+<section class="slide embed" data-title="Break" data-age-gate data-url="http://www.break.com/">
+  <iframe src="https://web.archive.org/web/20150227004135if_/http://www.break.com/??685152b0" scrolling="no" tabindex="-1"
+          sandbox="allow-scripts allow-same-origin" title="Break.com (2015)"></iframe>
+</section>
+
+<section class="slide embed" data-title="Club Penguin" data-url="http://www.clubpenguin.com/">
+  <iframe src="https://web.archive.org/web/20060721004342if_/http://clubpenguin.com/" scrolling="no" tabindex="-1"
+          sandbox="allow-scripts allow-same-origin" title="Club Penguin (2006)"></iframe>
+</section>
+
+<section class="slide embed" data-title="eBaum's World Forum" data-age-gate data-url="http://forum.ebaumsworld.com/">
+  <iframe src="https://web.archive.org/web/20040626071048if_/http://forum.ebaumsworld.com/" scrolling="no" tabindex="-1"
+          sandbox="allow-scripts allow-same-origin" title="eBaum's World Forum (2004)"></iframe>
+</section>
+
+
+<script>
+  const slides = Array.from(document.querySelectorAll('.slide'));
+  let current = 0;
+
+  function show(index) {
+    index = Math.max(0, Math.min(slides.length - 1, index));
+
+    slides.forEach((slide, i) => {
+      const video = slide.querySelector('video');
+      if (i === index) {
+        slide.classList.add('active');
+        if (video) {
+          video.currentTime = 0;
+          // Autoplay is allowed because videos are muted
+          video.play().catch(() => {});
+        }
+        if (slide.classList.contains('page') || slide.classList.contains('embed')) slide.scrollTop = 0;
+      } else {
+        slide.classList.remove('active');
+        if (video) video.pause();
+      }
+    });
+
+    current = index;
+    history.replaceState(null, '', '#' + (current + 1));
+    announce();
+  }
+
+  // Tell the fake Internet Explorer around this page which tab is open (it draws the tab bar)
+  function announce() {
+    parent.postMessage({
+      type: 'slide', index: current,
+      titles: slides.map(s => s.dataset.title || 'Untitled'),
+      url: slides[current].dataset.url || '',    // optional address-bar text for the slide
+      ageGate: slides[current].hasAttribute('data-age-gate')   // slides marked data-age-gate trigger the popups
+    }, '*');
+  }
+  addEventListener('message', (e) => {
+    if (!e.data) return;
+    if (e.data.type === 'sync') announce();
+    if (e.data.type === 'goto') show(e.data.index);   // a tab was clicked
+  });
+
+
+  // Start on the slide in the URL hash (e.g. index.html#3), else the first
+  show((parseInt(location.hash.slice(1), 10) || 1) - 1);
+</script>
+</body>
+</html>
